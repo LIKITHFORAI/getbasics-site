@@ -6,29 +6,10 @@
   'use strict';
 
   var root = document.documentElement;
-  var sysReduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!window.IntersectionObserver || !window.CSS || !CSS.supports('position', 'sticky')) return;
-
-  // Reduce Motion is respected by default. A visitor can switch the animations on (button below, or ?motion=on)
-  // and the page remembers it on that device. ?motion=off switches them off again.
-  var MKEY = 'basics-motion', pref = null;
-  try { var mq = /[?&]motion=(on|off)(?:&|$)/.exec(location.search); if (mq) pref = mq[1]; } catch (e) { /* no location */ }
-  try { if (pref) localStorage.setItem(MKEY, pref); else pref = localStorage.getItem(MKEY); } catch (e) { /* storage blocked */ }
-  var reduce = pref === 'on' ? false : pref === 'off' ? true : sysReduce;
-
-  // Only devices that ask for reduced motion get the button; everyone else just sees the animations.
-  function addMotionToggle(isOn) {
-    if (!sysReduce || !document.body) return;
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'story-motion-btn';
-    b.textContent = isOn ? 'Animations on · Turn off' : 'Animations are off · Turn on';
-    b.setAttribute('aria-label', isOn ? 'Turn the site animations off' : 'Turn the site animations on. Your device asks for reduced motion.');
-    b.addEventListener('click', function () {
-      try { var u = new URL(location.href); u.searchParams.set('motion', isOn ? 'off' : 'on'); location.href = u.toString(); } catch (e) { location.reload(); }
-    });
-    document.body.appendChild(b);
-  }
-  if (reduce) { addMotionToggle(false); return; }
+  // The animations are the site's default for everyone. A link ending in ?motion=off shows the plain page (same as classic.html).
+  var reduce = /[?&]motion=off(?:&|$)/.test(location.search);
+  if (reduce) return;
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -319,13 +300,22 @@
     var scripts = wraps.map(scriptFor); scripts.forEach(function (s) { if (s) s.hideAll(); });
     // inactive tag label: the pin bar shows only the section tag, so strip tag numbers' background
     var W = 280, gap = 32, step = W + gap, zoom = 1, pos = 0, target = 0, active = -1, nat = 0;
+    // On phones (and narrow windows) these scenes stop pinning and become sideways swipe carousels instead.
+    var mq = window.matchMedia('(max-width: 900px)'), swipe = false;
+    var sbar = el('div', 'story-swipe-bar', '<button class="story-btn" type="button" aria-label="Previous screen">' + ARROW_L + '</button><span class="lab" aria-live="polite"></span><button class="story-btn" type="button" aria-label="Next screen">' + ARROW_R + '</button>');
+    pin.appendChild(sbar);
+    var sbtns = $$('.story-btn', sbar), slab = $('.lab', sbar);
+    var shot = wraps.map(function (w) { var l = $('.screen-label', w); return l ? l.textContent : ''; });
+    stage.tabIndex = 0; stage.setAttribute('role', 'region'); stage.setAttribute('aria-roledescription', 'carousel'); stage.setAttribute('aria-label', labelEl ? labelEl.textContent.trim() : 'App screens');
+    function go(to) { target = clamp(Math.round(to), 0, n - 1); request(); }
     function layout() {
-      scale.style.height = ''; var H0 = 0;
+      swipe = mq.matches; pin.classList.toggle('is-swipe', swipe);
+      scale.style.height = ''; stage.style.height = ''; var H0 = 0;
       wraps.forEach(function (w) { H0 = Math.max(H0, w.offsetHeight); });
       nat = H0 || 700;
-      var availH = stage.clientHeight - 54, availW = stage.clientWidth;
-      zoom = clamp(availH / nat, .5, 1);
-      if (kind === 'flow') zoom = Math.min(zoom, availW / (W * 1.35));
+      var availW = stage.clientWidth;
+      if (swipe) { zoom = clamp(Math.min(1, (availW - 8) / (W * (kind === 'flow' ? 1.3 : 1.1))), .6, 1); stage.style.height = Math.round(nat * zoom + 78) + 'px'; }
+      else { zoom = clamp((stage.clientHeight - 54) / nat, .5, 1); if (kind === 'flow') zoom = Math.min(zoom, availW / (W * 1.35)); }
       scale.style.height = nat + 'px'; scale.style.marginTop = (-nat / 2 + 22) + 'px';
       render();
     }
@@ -357,9 +347,29 @@
         var on = i === idx; w.classList.toggle('is-active', on); w.classList.toggle('live', on);
       });
       $$('i', dots).forEach(function (d, i) { d.classList.toggle('on', i === idx); });
+      slab.textContent = shot[idx] + '  ·  ' + (idx + 1) + ' / ' + n;
       scripts.forEach(function (s, i) { if (!s) return; if (i === idx) s.play(); else if (Math.abs(i - pos) > 1.4) s.reset(); });
     }
-    frameFns.push(function () { target = pinProg(pin, stage) * (n - 1); if (Math.abs(target - pos) > .0015) { pos += (target - pos) * .16; render(); } else if (pos !== target) { pos = target; render(); } });
+    // Swipe / arrows / keys (only used when the scene is in swipe mode)
+    sbtns[0].addEventListener('click', function () { go(target - 1); });
+    sbtns[1].addEventListener('click', function () { go(target + 1); });
+    stage.addEventListener('keydown', function (e) {
+      if (!swipe) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(target + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(target - 1); }
+    });
+    var sd = null;
+    stage.addEventListener('pointerdown', function (e) { if (!swipe) return; sd = { x: e.clientX, y: e.clientY, from: pos, id: e.pointerId, moved: false, v: 0, lx: e.clientX, lt: e.timeStamp }; });
+    stage.addEventListener('pointermove', function (e) {
+      if (!sd || e.pointerId !== sd.id) return;
+      var dx = e.clientX - sd.x;
+      if (!sd.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - sd.y)) { sd.moved = true; stage.setPointerCapture(e.pointerId); }
+      if (!sd.moved) return;
+      var dt = Math.max(1, e.timeStamp - sd.lt); sd.v = sd.v * .6 + (-(e.clientX - sd.lx) / (step * zoom) / (dt / 1000)) * .4; sd.lx = e.clientX; sd.lt = e.timeStamp;
+      pos = clamp(sd.from - dx / (step * zoom), -.3, n - .7); target = pos; render();
+    });
+    function sEnd(e) { if (!sd || e.pointerId !== sd.id) return; var s = sd; sd = null; if (s.moved) go(pos + clamp(s.v * .25, -1.2, 1.2)); }
+    stage.addEventListener('pointerup', sEnd); stage.addEventListener('pointercancel', sEnd);
+    frameFns.push(function () { if (!swipe) target = pinProg(pin, stage) * (n - 1); if (Math.abs(target - pos) > .0015) { pos += (target - pos) * .16; render(); } else if (pos !== target) { pos = target; render(); } });
     busyFns.push(function () { return Math.abs(target - pos) > .0015; });
     layoutFns.push(layout);
     root.classList.add(rootCls);
@@ -541,5 +551,4 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   if (window.ResizeObserver && mast) new ResizeObserver(setHead).observe(mast);
   request();
-  addMotionToggle(true);
 })();
