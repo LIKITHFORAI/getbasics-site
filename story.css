@@ -282,3 +282,12 @@ html.s-close .close-side.go .close-side-item { animation: storySlap .55s cubic-b
   100% { opacity: 1; transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg)) scale(1); }
 }
 @media (max-width: 900px) { html.s-close .close-side-item.round { width: 118px; height: 118px; } html.s-close .close-side-item-detail strong { font-size: 28px; } }
+
+/* ---------- Motion button (only shown on devices that ask for reduced motion) ---------- */
+.story-motion-btn {
+  position: fixed; z-index: 150; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  min-height: 44px; padding: 0 16px; border-radius: 99px; border: 2px solid var(--cream); background: var(--ink); color: var(--cream);
+  font-family: 'DM Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; box-shadow: 0 6px 18px rgba(10, 8, 6, .35);
+}
+.story-motion-btn:hover { background: var(--tomato); color: var(--ink); }
+.story-motion-btn:focus-visible { outline: 3px solid var(--ocean); outline-offset: 3px; }

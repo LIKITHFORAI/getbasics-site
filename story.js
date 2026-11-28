@@ -6,8 +6,29 @@
   'use strict';
 
   var root = document.documentElement;
-  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce || !window.IntersectionObserver || !window.CSS || !CSS.supports('position', 'sticky')) return;
+  var sysReduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!window.IntersectionObserver || !window.CSS || !CSS.supports('position', 'sticky')) return;
+
+  // Reduce Motion is respected by default. A visitor can switch the animations on (button below, or ?motion=on)
+  // and the page remembers it on that device. ?motion=off switches them off again.
+  var MKEY = 'basics-motion', pref = null;
+  try { var mq = /[?&]motion=(on|off)(?:&|$)/.exec(location.search); if (mq) pref = mq[1]; } catch (e) { /* no location */ }
+  try { if (pref) localStorage.setItem(MKEY, pref); else pref = localStorage.getItem(MKEY); } catch (e) { /* storage blocked */ }
+  var reduce = pref === 'on' ? false : pref === 'off' ? true : sysReduce;
+
+  // Only devices that ask for reduced motion get the button; everyone else just sees the animations.
+  function addMotionToggle(isOn) {
+    if (!sysReduce || !document.body) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'story-motion-btn';
+    b.textContent = isOn ? 'Animations on · Turn off' : 'Animations are off · Turn on';
+    b.setAttribute('aria-label', isOn ? 'Turn the site animations off' : 'Turn the site animations on. Your device asks for reduced motion.');
+    b.addEventListener('click', function () {
+      try { var u = new URL(location.href); u.searchParams.set('motion', isOn ? 'off' : 'on'); location.href = u.toString(); } catch (e) { location.reload(); }
+    });
+    document.body.appendChild(b);
+  }
+  if (reduce) { addMotionToggle(false); return; }
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -520,4 +541,5 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
   if (window.ResizeObserver && mast) new ResizeObserver(setHead).observe(mast);
   request();
+  addMotionToggle(true);
 })();
