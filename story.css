@@ -283,11 +283,14 @@ html.s-close .close-side.go .close-side-item { animation: storySlap .55s cubic-b
 }
 @media (max-width: 900px) { html.s-close .close-side-item.round { width: 118px; height: 118px; } html.s-close .close-side-item-detail strong { font-size: 28px; } }
 
-/* ---------- Motion button (only shown on devices that ask for reduced motion) ---------- */
-.story-motion-btn {
-  position: fixed; z-index: 150; left: max(12px, env(safe-area-inset-left, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  min-height: 44px; padding: 0 16px; border-radius: 99px; border: 2px solid var(--cream); background: var(--ink); color: var(--cream);
-  font-family: 'DM Mono', monospace; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; box-shadow: 0 6px 18px rgba(10, 8, 6, .35);
+/* ---------- On phones, App and Persona swipe sideways instead of pinning ---------- */
+.story-swipe-bar { display: none; position: relative; z-index: 5; }
+.story-pin.is-swipe { height: auto !important; }
+.story-pin.is-swipe .story-stage { position: relative; z-index: 5; top: auto; touch-action: pan-y; cursor: grab; outline: none; }
+.story-pin.is-swipe .story-swipe-bar { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 4px 0 26px; }
+.story-swipe-bar .story-btn { border-radius: 50%; }
+.story-swipe-bar .lab { min-width: 190px; text-align: center; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+.story-pin.is-swipe .story-stage:focus-visible { outline: 3px solid var(--ocean); outline-offset: -3px; }
+@media (max-width: 900px) {
+  html.s-app .app-section, html.s-persona .persona-section { padding-bottom: 36px; }
 }
-.story-motion-btn:hover { background: var(--tomato); color: var(--ink); }
-.story-motion-btn:focus-visible { outline: 3px solid var(--ocean); outline-offset: 3px; }
