@@ -1,0 +1,9 @@
+# Local-only: never pushed (getbasics-site is PUBLIC)
+.env
+.env.*
+CLAUDE.local.md
+.claude/settings.local.json
+private/
+*.local.md
+.DS_Store
+Thumbs.db
